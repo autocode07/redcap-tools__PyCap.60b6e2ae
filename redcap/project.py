@@ -16,7 +16,7 @@ try:
 except ImportError:
     from io import StringIO
 
-class Project(object):
+class Project():
     """Main class for interacting with REDCap projects"""
 
     def __init__(self, url, token, name='', verify_ssl=True, lazy=False):
