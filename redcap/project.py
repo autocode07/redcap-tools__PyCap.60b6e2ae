@@ -609,13 +609,14 @@ class Project(object):
             response from REDCap after deleting file
         """
         self._check_file_field(field)
-        # Load up payload
+        # load up payload
         pl = self.__basepl(content='file', format=return_format)
+        # no format in this call
         del pl['format']
         pl['returnFormat'] = return_format
         pl['action'] = 'delete'
-        pl['record'] = record
         pl['field'] = field
+        pl['record'] = record
         if event:
             pl['event'] = event
         return self._call_api(pl, 'del_file')[0]
