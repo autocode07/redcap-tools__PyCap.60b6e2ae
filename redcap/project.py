@@ -417,8 +417,8 @@ class Project(object):
         return self.field_names, self.field_labels
 
     def import_records(self, to_import, overwrite='normal', format='json',
-        return_format='json', return_content='count',
-        date_format='YMD', force_auto_number=False):
+        return_format='json', return_content='count', date_format='YMD',
+        force_auto_number=False):
         """
         Import data into the RedCap Project
 
@@ -461,33 +461,72 @@ class Project(object):
         response : dict, str
             response from REDCap API, json-decoded if ``return_format`` == ``'json'``
         """
-        pl = self.__basepl('record')
-        if hasattr(to_import, 'to_csv'):
-            # We'll assume it's a df
-            buf = StringIO()
-            if self.is_longitudinal():
-                csv_kwargs = {'index_label': [self.def_field,
-                                              'redcap_event_name']}
+        import json
+        import csv
+        import io
+    
+        # Prepare the data based on format
+        if format == 'json':
+            if isinstance(to_import, str):
+                # Already a JSON string
+                data_str = to_import
+            elif hasattr(to_import, 'to_dict'):
+                # pandas DataFrame
+                data_str = json.dumps(to_import.to_dict('records'))
+            elif isinstance(to_import, list):
+                # List of dictionaries
+                data_str = json.dumps(to_import)
             else:
-                csv_kwargs = {'index_label': self.def_field}
-            to_import.to_csv(buf, **csv_kwargs)
-            pl['data'] = buf.getvalue()
-            buf.close()
-            format = 'csv'
-        elif format == 'json':
-            pl['data'] = json.dumps(to_import, separators=(',', ':'))
+                # Single dictionary
+                data_str = json.dumps([to_import] if isinstance(to_import, dict) else to_import)
+    
+        elif format == 'csv':
+            if isinstance(to_import, str):
+                # Already a CSV string
+                data_str = to_import
+            elif hasattr(to_import, 'to_csv'):
+                # pandas DataFrame
+                data_str = to_import.to_csv(index=False)
+            elif isinstance(to_import, list):
+                # List of dictionaries - convert to CSV
+                if not to_import:
+                    data_str = ""
+                else:
+                    output = io.StringIO()
+                    writer = csv.DictWriter(output, fieldnames=to_import[0].keys())
+                    writer.writeheader()
+                    writer.writerows(to_import)
+                    data_str = output.getvalue()
+            else:
+                raise ValueError("Invalid data type for CSV format")
+    
+        elif format == 'xml':
+            if isinstance(to_import, str):
+                # Already an XML string
+                data_str = to_import
+            else:
+                raise ValueError("XML format requires string input")
+    
         else:
-            # don't do anything to csv/xml
-            pl['data'] = to_import
-        pl['overwriteBehavior'] = overwrite
-        pl['format'] = format
-        pl['returnFormat'] = return_format
-        pl['returnContent'] = return_content
-        pl['dateFormat'] = date_format
-        pl['forceAutoNumber'] = force_auto_number
-        response = self._call_api(pl, 'imp_record')[0]
-        if 'error' in response:
-            raise RedcapError(str(response))
+            raise ValueError(f"Invalid format: {format}")
+    
+        # Prepare payload
+        payload = {
+            'content': 'record',
+            'action': 'import',
+            'format': format,
+            'type': 'flat',
+            'overwriteBehavior': overwrite,
+            'forceAutoNumber': 'true' if force_auto_number else 'false',
+            'data': data_str,
+            'returnContent': return_content,
+            'returnFormat': return_format,
+            'dateFormat': date_format
+        }
+    
+        # Make the API call
+        response = self._call_api(payload, return_format)
+    
         return response
 
     def export_file(self, record, field, event=None, return_format='json'):
