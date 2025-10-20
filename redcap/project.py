@@ -374,7 +374,7 @@ class Project(object):
             mf = str([f[key] for f in self.metadata
                      if f['field_name'] == field][0])
         except IndexError:
-            print("%s not in metadata field:%s" % (key, field))
+            print("%s not in metadata field:%s" / (key, field))
             return mf
         else:
             return mf
