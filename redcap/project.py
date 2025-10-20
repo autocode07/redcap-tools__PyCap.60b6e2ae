@@ -411,10 +411,13 @@ class Project(object):
 
     def names_labels(self, do_print=False):
         """Simple helper function to get all field names and labels """
+        name_label_pairs = list(zip(self.field_names, self.field_labels))
+    
         if do_print:
-            for name, label in zip(self.field_names, self.field_labels):
-                print('%s --> %s' % (str(name), str(label)))
-        return self.field_names, self.field_labels
+            for name, label in name_label_pairs:
+                print(f"{name}: {label}")
+    
+        return name_label_pairs
 
     def import_records(self, to_import, overwrite='normal', format='json',
         return_format='json', return_content='count',
